@@ -39,7 +39,11 @@ function criarCenario(opcoes = {}) {
     () => estado,
     () => { persistencias += 1; }
   );
-  const service = new AgendamentoService(repository, prefixo => `${prefixo}-${++contador}`);
+  const service = new AgendamentoService(
+    repository,
+    prefixo => `${prefixo}-${++contador}`,
+    () => new Date('2030-01-15T08:00:00')
+  );
 
   return { estado, service, persistencias: () => persistencias };
 }
@@ -220,4 +224,52 @@ test('deve permitir horário de agendamento cancelado', () => {
   // Assert
   assert.equal(agendamento.status, 'confirmado');
   assert.equal(estado.bookings.length, 2);
+});
+test('deve rejeitar agendamento em data passada', () => {
+  const { service, estado, persistencias } = criarCenario();
+
+  verificarErro(
+    () => service.confirmar(dadosValidos({
+      date: '2030-01-14',
+      time: '14:00'
+    })),
+    'HORARIO_PASSADO'
+  );
+
+  assert.equal(estado.bookings.length, 0);
+  assert.equal(persistencias(), 0);
+});
+
+test('deve rejeitar horario passado no dia atual', () => {
+  const { service } = criarCenario();
+
+  verificarErro(
+    () => service.confirmar(dadosValidos({
+      time: '07:30'
+    })),
+    'HORARIO_PASSADO'
+  );
+});
+
+test('deve rejeitar agendamento no horario atual', () => {
+  const { service } = criarCenario();
+
+  verificarErro(
+    () => service.confirmar(dadosValidos({
+      time: '08:00'
+    })),
+    'HORARIO_PASSADO'
+  );
+});
+
+test('deve permitir agendamento em data futura', () => {
+  const { service, estado } = criarCenario();
+
+  const { agendamento } = service.confirmar(dadosValidos({
+    date: '2030-01-16',
+    time: '09:00'
+  }));
+
+  assert.equal(agendamento.status, 'confirmado');
+  assert.equal(estado.bookings.length, 1);
 });

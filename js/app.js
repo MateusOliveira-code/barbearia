@@ -197,22 +197,53 @@
   }
 
   function renderTimes() {
-    const grid = $('#times-grid');
-    if (!selectedBarber) {
-      grid.innerHTML = '<span class="helper-text">Selecione um profissional para ver os horários.</span>';
-      return;
-    }
-    const occupied = new Set(state.bookings
-      .filter(booking => booking.barberId === selectedBarber && booking.date === selectedDate && booking.status === 'confirmado')
-      .map(booking => booking.time));
+  const grid = $('#times-grid');
 
-    grid.innerHTML = TIMES.map(time => `<button type="button" class="time-button ${selectedTime === time ? 'selected' : ''}" data-time="${time}" ${occupied.has(time) ? 'disabled title="Horário ocupado"' : ''}>${time}</button>`).join('');
-    $$('.time-button:not(:disabled)', grid).forEach(button => button.addEventListener('click', () => {
+  if (!selectedBarber) {
+    grid.innerHTML = '<span class="helper-text">Selecione um profissional para ver os horários.</span>';
+    return;
+  }
+
+  if (!selectedDate) {
+    grid.innerHTML = '<span class="helper-text">Selecione uma data.</span>';
+    return;
+  }
+
+  const occupied = new Set(state.bookings
+    .filter(booking =>
+      booking.barberId === selectedBarber &&
+      booking.date === selectedDate &&
+      booking.status === 'confirmado')
+    .map(booking => booking.time));
+
+  if (selectedTime && (
+    agendamentoService.horarioPassado(selectedDate, selectedTime) ||
+    occupied.has(selectedTime)
+  )) {
+    selectedTime = null;
+  }
+
+  grid.innerHTML = TIMES.map(time => {
+    const passado = agendamentoService.horarioPassado(selectedDate, time);
+    const bloqueado = passado || occupied.has(time);
+    const motivo = passado ? 'Horário passado' : 'Horário ocupado';
+
+    return `<button type="button"
+      class="time-button ${selectedTime === time ? 'selected' : ''}"
+      data-time="${time}"
+      ${bloqueado ? `disabled title="${motivo}"` : ''}>
+      ${time}
+    </button>`;
+  }).join('');
+
+  $$('.time-button:not(:disabled)', grid).forEach(button =>
+    button.addEventListener('click', () => {
       selectedTime = button.dataset.time;
       renderTimes();
       renderSummary();
-    }));
-  }
+    })
+  );
+}
 
   function renderSummary() {
     const serviceContainer = $('#summary-services');
@@ -243,7 +274,7 @@
     });
 
     if (!resultado.ok) {
-      if (resultado.code === 'HORARIO_OCUPADO') {
+      if (['HORARIO_OCUPADO', 'HORARIO_PASSADO'].includes(resultado.code)) {
         selectedTime = null;
         renderTimes();
         renderSummary();
