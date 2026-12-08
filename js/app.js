@@ -160,7 +160,7 @@
         <div class="service-top"><span class="eyebrow">${service.duration} min</span><span class="checkmark">✓</span></div>
         <h3>${escapeHTML(service.name)}</h3>
         <p>${escapeHTML(service.description || 'Serviço da barbearia.')}</p>
-        <div class="meta"><span>Duração estimada</span><span class="price">${money(service.price)}</span></div>
+        <div class="meta"><span>Valor</span><span class="price">${money(service.price)}</span></div>
       </button>`).join('');
 
     $$('.service-card', grid).forEach(card => card.addEventListener('click', () => {
